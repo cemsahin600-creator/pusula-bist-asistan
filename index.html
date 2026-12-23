@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="tr" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0D1117" />
+  <meta name="background-color" content="#0D1117" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="description" content="Pusula — BIST hisse ve varant için manuel emir destekli karar-destek ve risk logu PWA uygulaması. Aracı kurum API bağlantısı ve kesin getiri vaadi içermez." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Pusula" />
+
+  <title>Pusula — BIST Karar-Destek</title>
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Üst Başlık -->
+    <header class="app-header">
+      <div class="brand-group">
+        <img src="./icons/icon.svg" alt="Pusula ₺ Yükseliş İkonu" class="brand-logo" width="40" height="40" />
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1 class="brand-title">Pusula</h1>
+            <span class="brand-subtitle">BIST Karar-Destek</span>
+          </div>
+          <p class="brand-meta" id="lastSyncText">Son güncelleme: hazırlanıyor...</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" class="source-badge is-mock" id="sourceBadgeBtn" title="Veri kaynağı ve API ayarlarına git">
+          <span class="source-dot" aria-hidden="true"></span>
+          <span id="sourceBadgeLabel">Mock Mod</span>
+        </button>
+
+        <button type="button" class="pending-badge hidden" id="pendingQueueBtn" title="Bekleyen senkronizasyon kayıtlarını gönder">
+          <span id="pendingQueueCount">0</span> Bekleyen
+        </button>
+
+        <button type="button" class="icon-btn" id="refreshBtn" title="Verileri yenile" aria-label="Verileri yenile">
+          <span class="refresh-glyph" aria-hidden="true">↻</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Güvenlik Şeridi -->
+    <div class="safety-banner" role="note" aria-label="Güvenlik ve manuel işlem bildirimi">
+      <span class="safety-icon" aria-hidden="true">ℹ</span>
+      <p>
+        Tüm emirler <strong>İşCep / İş Yatırım</strong> üzerinden manuel girilir • Aracı kurum API bağlantısı yoktur • Kesin getiri vaadi içermez
+      </p>
+    </div>
+
+    <!-- Ayrı Bütçe Kutuları Üst Barı -->
+    <section class="budget-bar" aria-label="Ayrı bütçe ve günlük varant risk özeti">
+      <!-- Hisse Bütçesi -->
+      <article class="budget-box budget-stock">
+        <div class="budget-box-header">
+          <div class="budget-title-wrap">
+            <span class="budget-tag tag-stock">HİSSE</span>
+            <h2 class="budget-title">Hisse Bütçesi</h2>
+          </div>
+          <span class="budget-pct tabular" id="stockBudgetPct">%0</span>
+        </div>
+
+        <div class="budget-metrics">
+          <div class="budget-metric">
+            <span class="metric-label">Toplam</span>
+            <strong class="metric-value tabular" id="stockTotalVal">₺50.000</strong>
+          </div>
+          <div class="budget-metric">
+            <span class="metric-label">Kullanılan</span>
+            <strong class="metric-value tabular" id="stockUsedVal">₺0</strong>
+          </div>
+          <div class="budget-metric">
+            <span class="metric-label">Kalan</span>
+            <strong class="metric-value tabular accent-text" id="stockRemainingVal">₺50.000</strong>
+          </div>
+        </div>
+
+        <div class="progress-track" role="progressbar" aria-label="Hisse bütçesi kullanım oranı" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="stockProgressAria">
+          <div class="progress-fill fill-stock" id="stockProgressFill" style="width: 0%"></div>
+        </div>
+        <p class="budget-footnote">
+          Riche$ senkronu: <strong>Kısa Vade Fırsat</strong> (yalnızca uygulanan hisseler)
+        </p>
+      </article>
+
+      <!-- Varant Bütçesi -->
+      <article class="budget-box budget-warrant" id="warrantBudgetBox">
+        <div class="budget-box-header">
+          <div class="budget-title-wrap">
+            <span class="budget-tag tag-warrant">VARANT</span>
+            <h2 class="budget-title">Varant Bütçesi</h2>
+          </div>
+          <span class="budget-pct tabular" id="warrantBudgetPct">%0</span>
+        </div>
+
+        <div class="budget-metrics">
+          <div class="budget-metric">
+            <span class="metric-label">Toplam</span>
+            <strong class="metric-value tabular" id="warrantTotalVal">₺5.000</strong>
+          </div>
+          <div class="budget-metric">
+            <span class="metric-label">Kullanılan</span>
+            <strong class="metric-value tabular" id="warrantUsedVal">₺0</strong>
+          </div>
+          <div class="budget-metric">
+            <span class="metric-label">Kalan</span>
+            <strong class="metric-value tabular accent-text" id="warrantRemainingVal">₺5.000</strong>
+          </div>
+        </div>
+
+        <div class="progress-track" role="progressbar" aria-label="Varant bütçesi kullanım oranı" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="warrantProgressAria">
+          <div class="progress-fill fill-warrant" id="warrantProgressFill" style="width: 0%"></div>
+        </div>
+
+        <div class="warrant-loss-meter">
+          <div class="warrant-loss-row">
+            <span class="loss-label">Günlük Varant Zarar Limiti</span>
+            <span class="loss-value tabular" id="warrantLossVal">₺0 / ₺1.000</span>
+          </div>
+          <div class="loss-track" role="progressbar" aria-label="Günlük varant zarar limiti kullanımı" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="warrantLossAria">
+            <div class="loss-fill" id="warrantLossFill" style="width: 0%"></div>
+          </div>
+          <p class="warrant-lock-alert hidden" id="warrantLossLockBanner">
+            🔒 Günlük varant zarar limiti aşıldı — yeni varant AL sinyalleri kilitlendi.
+          </p>
+        </div>
+      </article>
+    </section>
+
+    <!-- Masaüstü Üst Sekme Barı -->
+    <nav class="desktop-tabs" aria-label="Ana sekmeler">
+      <button type="button" class="tab-btn active" data-tab="actions">
+        <span class="tab-label">Aksiyonlar</span>
+        <span class="tab-count tabular" id="tabCountActions">0</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="news">
+        <span class="tab-label">Haber Akışı</span>
+        <span class="tab-count tabular" id="tabCountNews">0</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="budget">
+        <span class="tab-label">Bütçe &amp; Kilitler</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="logs">
+        <span class="tab-label">Karar Logu</span>
+        <span class="tab-count tabular" id="tabCountLogs">0</span>
+      </button>
+    </nav>
+
+    <!-- Ana İçerik -->
+    <main class="main-content">
+      <!-- SEKME 1: AKSİYONLAR -->
+      <section class="tab-panel active" id="panel-actions" aria-label="Aksiyonlar">
+        <div class="section-toolbar">
+          <div class="filter-pills" role="group" aria-label="Aksiyon filtreleri">
+            <button type="button" class="filter-pill active" data-action-filter="ALL">Tümü</button>
+            <button type="button" class="filter-pill" data-action-filter="HISSE">Hisse</button>
+            <button type="button" class="filter-pill" data-action-filter="VARANT">Varant</button>
+            <button type="button" class="filter-pill" data-action-filter="YUKSEK">Yüksek Etki</button>
+          </div>
+          <div class="toolbar-summary tabular" id="actionsSummaryText">0 sinyal</div>
+        </div>
+
+        <!-- Günlük Varant Zarar Limiti Kilit Bandı -->
+        <div class="lock-warning-band hidden" id="actionsLossLockBand" role="alert">
+          <div class="lock-warning-content">
+            <strong>🔒 Günlük Varant Zarar Limiti Aşıldı!</strong>
+            <p id="actionsLossLockText">Yeni varant AL sinyalleri güvenlik nedeniyle gizlendi.</p>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline" id="gotoBudgetFromLockBtn">Kilitleri İncele</button>
+        </div>
+
+        <div class="actions-grid" id="actionsGrid"></div>
+      </section>
+
+      <!-- SEKME 2: HABER AKIŞI -->
+      <section class="tab-panel" id="panel-news" aria-label="Haber Akışı">
+        <div class="section-toolbar">
+          <div>
+            <h2 class="section-title">KAP &amp; Piyasa Haber Akışı</h2>
+            <p class="section-subtitle">Yeni haberler <span id="newsCooldownRuleLabel" class="tabular">15</span> dk sakinleşme kuralına tabidir.</p>
+          </div>
+          <div class="toolbar-summary tabular" id="newsSummaryText">0 haber</div>
+        </div>
+
+        <div class="news-list" id="newsList"></div>
+      </section>
+
+      <!-- SEKME 3: BÜTÇE & KİLİTLER -->
+      <section class="tab-panel" id="panel-budget" aria-label="Bütçe ve Kilitler">
+        <div class="section-toolbar">
+          <div>
+            <h2 class="section-title">Bütçe, Risk Kilitleri &amp; Bağlantı</h2>
+            <p class="section-subtitle">Hisse ve varant sermaye limitleri birbirinden bağımsız yönetilir.</p>
+          </div>
+        </div>
+
+        <!-- 4 Canlı Kilit Durum Kartı -->
+        <div class="locks-status-grid" id="locksStatusGrid"></div>
+
+        <div class="settings-grid">
+          <!-- Risk ve Bütçe Formu -->
+          <form class="panel-card" id="settingsForm" novalidate>
+            <div class="panel-card-header">
+              <h3>Risk &amp; Bütçe Parametreleri</h3>
+              <span class="chip chip-muted">Ayarlar</span>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label for="inputStockBudget">Hisse Bütçesi (₺)</label>
+                <input type="number" id="inputStockBudget" min="0" step="500" required class="tabular" />
+                <small class="form-hint">Yalnızca HISSE işlemleri için ayrılan toplam sermaye.</small>
+              </div>
+
+              <div class="form-group">
+                <label for="inputWarrantBudget">Varant Bütçesi (₺)</label>
+                <input type="number" id="inputWarrantBudget" min="0" step="250" required class="tabular" />
+                <small class="form-hint">Hisse bütçesinden ayrı izlenen yüksek riskli bütçe.</small>
+              </div>
+
+              <div class="form-group">
+                <label for="inputMaxWarrantLoss">Günlük Varant Zarar Limiti (₺)</label>
+                <input type="number" id="inputMaxWarrantLoss" min="0" step="100" required class="tabular" />
+                <small class="form-hint">Bu limite ulaşıldığında yeni varant AL sinyalleri gizlenir.</small>
+              </div>
+
+              <div class="form-group">
+                <label for="inputMinWarrantDays">Varant Asgari Vade Kilidi (gün)</label>
+                <input type="number" id="inputMinWarrantDays" min="20" max="365" step="1" required class="tabular" />
+                <small class="form-hint">Güvenlik kuralı gereği en az 20 gün olmalıdır.</small>
+              </div>
+
+              <div class="form-group form-span-2">
+                <label for="inputCooldownMinutes">Haber Sakinleşme Süresi (dk)</label>
+                <input type="number" id="inputCooldownMinutes" min="1" max="120" step="1" required class="tabular" />
+                <small class="form-hint">Yeni haber / teyit bekleyen sinyallerde Uyguladım butonu bu süre boyunca kilitli kalır (varsayılan: 15 dk).</small>
+              </div>
+            </div>
+
+            <div class="form-actions-row">
+              <button type="submit" class="btn btn-primary" id="saveSettingsBtn">Ayarları Kaydet</button>
+              <span class="form-feedback" id="settingsFeedback" role="status" aria-live="polite"></span>
+            </div>
+          </form>
+
+          <!-- Manuel Günlük Varant Zarar Test Kontrolü + API Bağlantısı -->
+          <div class="settings-side-stack">
+            <section class="panel-card">
+              <div class="panel-card-header">
+                <h3>Günlük Varant Zarar Kontrolü</h3>
+                <span class="chip chip-warning">Test / Manuel</span>
+              </div>
+              <p class="panel-desc">
+                Günlük gerçekleşen varant zararını manuel güncelleyerek <strong>Varant Zarar Limiti Kilidi</strong> davranışını anında doğrulayabilirsiniz.
+              </p>
+
+              <div class="manual-loss-row">
+                <div class="form-group flex-1">
+                  <label for="inputManualWarrantLoss">Bugünkü Varant Zararı (₺)</label>
+                  <input type="number" id="inputManualWarrantLoss" min="0" step="50" class="tabular" />
+                </div>
+                <button type="button" class="btn btn-secondary" id="applyManualLossBtn">Güncelle</button>
+              </div>
+
+              <div class="quick-btn-row">
+                <button type="button" class="btn btn-sm btn-danger-outline" id="simulateLossBreachBtn">Limiti Aş (Test)</button>
+                <button type="button" class="btn btn-sm btn-outline" id="resetDailyLossBtn">Zararı Sıfırla (₺0)</button>
+              </div>
+              <p class="form-hint" id="lossCalcBreakdown">Log kaynaklı zarar: ₺0 • Manuel ek/override: yok</p>
+            </section>
+
+            <section class="panel-card">
+              <div class="panel-card-header">
+                <h3>Google Sheets API Bağlantısı</h3>
+                <span class="chip" id="apiModeChip">Mock Mod</span>
+              </div>
+              <p class="panel-desc">
+                Apps Script Web App URL boş bırakılırsa uygulama tarayıcıda <strong>Mock + localStorage</strong> ile tam çalışır.
+              </p>
+
+              <div class="form-group">
+                <label for="inputApiUrl">API_URL (Google Apps Script Web App)</label>
+                <input type="url" id="inputApiUrl" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" spellcheck="false" />
+                <small class="form-hint">POST istekleri CORS uyumu için <code>text/plain;charset=utf-8</code> ile ham JSON olarak gönderilir.</small>
+              </div>
+
+              <div class="api-btn-row">
+                <button type="button" class="btn btn-primary" id="saveApiUrlBtn">Kaydet</button>
+                <button type="button" class="btn btn-secondary" id="testApiUrlBtn">Bağlantıyı Test Et</button>
+                <button type="button" class="btn btn-danger-outline" id="resetMockDataBtn">Mock Veriye Sıfırla</button>
+              </div>
+
+              <p class="form-feedback" id="apiFeedback" role="status" aria-live="polite"></p>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEKME 4: KARAR LOGU -->
+      <section class="tab-panel" id="panel-logs" aria-label="Karar Logu">
+        <div class="section-toolbar">
+          <div class="filter-pills" role="group" aria-label="Karar logu filtreleri">
+            <button type="button" class="filter-pill active" data-log-filter="ALL">Tümü</button>
+            <button type="button" class="filter-pill" data-log-filter="UYGULADIM">Uyguladım</button>
+            <button type="button" class="filter-pill" data-log-filter="PAS_GECTIM">Pas Geçtim</button>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="exportCsvBtn">CSV Dışa Aktar</button>
+        </div>
+
+        <div class="logs-summary-strip" id="logsSummaryStrip"></div>
+        <div class="logs-list" id="logsList"></div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p>Pusula yalnızca karar-destek ve kişisel işlem günlüğüdür. Yatırım tavsiyesi, aracı kurum bağlantısı veya kesin getiri vaadi içermez.</p>
+    </footer>
+  </div>
+
+  <!-- Mobil Alt Gezinme Barı -->
+  <nav class="mobile-bottom-nav" aria-label="Mobil alt gezinme">
+    <button type="button" class="mobile-nav-btn active" data-tab="actions">
+      <span class="nav-glyph" aria-hidden="true">⚡</span>
+      <span class="nav-label">Aksiyonlar</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-tab="news">
+      <span class="nav-glyph" aria-hidden="true">📰</span>
+      <span class="nav-label">Haberler</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-tab="budget">
+      <span class="nav-glyph" aria-hidden="true">🛡</span>
+      <span class="nav-label">Kilitler</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-tab="logs">
+      <span class="nav-glyph" aria-hidden="true">📋</span>
+      <span class="nav-label">Log</span>
+    </button>
+  </nav>
+
+  <!-- Toast Bildirim Alanı -->
+  <div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- MODAL 1: UYGULADIM (LOGLA) -->
+  <div class="modal-backdrop hidden" id="executeModal" role="dialog" aria-modal="true" aria-labelledby="executeModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow" id="executeModalEyebrow">MANUEL İŞLEM KAYDI</span>
+          <h3 id="executeModalTitle">Uyguladım (Logla)</h3>
+        </div>
+        <button type="button" class="icon-close-btn" data-close-modal="executeModal" aria-label="Kapat">×</button>
+      </div>
+
+      <form id="executeForm" class="modal-body" novalidate>
+        <div class="modal-info-strip" id="executeSignalSummary"></div>
+        <div class="riches-preview-box" id="executeRichesPreview"></div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="execPrice">Gerçekleşen Fiyat (₺)</label>
+            <input type="number" id="execPrice" step="0.01" min="0.01" required class="tabular" />
+            <small class="form-hint tabular" id="execSlippageHint">Beklenen orta fiyat: -</small>
+          </div>
+
+          <div class="form-group">
+            <label for="execQty">Adet (Lot)</label>
+            <input type="number" id="execQty" step="1" min="1" required class="tabular" />
+            <small class="form-hint tabular" id="execTotalHint">Tahmini tutar: -</small>
+          </div>
+
+          <div class="form-group">
+            <label for="execCommission">Komisyon (₺)</label>
+            <input type="number" id="execCommission" step="0.01" min="0" value="0" required class="tabular" />
+          </div>
+
+          <div class="form-group">
+            <label for="execRealizedPnl">Gerçekleşen K/Z (₺, opsiyonel)</label>
+            <input type="number" id="execRealizedPnl" step="0.01" value="0" class="tabular" />
+            <small class="form-hint">Varant zararları günlük kilit hesabına eklenir.</small>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="execNote">Not</label>
+          <textarea id="execNote" rows="2" placeholder="Örn: İşCep manuel limit emir uygulandı"></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="executeModal">Vazgeç</button>
+          <button type="submit" class="btn btn-primary" id="submitExecuteBtn">Karar Loguna Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: PAS GEÇTİM -->
+  <div class="modal-backdrop hidden" id="skipModal" role="dialog" aria-modal="true" aria-labelledby="skipModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">PAS GEÇME NEDENİ</span>
+          <h3 id="skipModalTitle">Pas Geçtim</h3>
+        </div>
+        <button type="button" class="icon-close-btn" data-close-modal="skipModal" aria-label="Kapat">×</button>
+      </div>
+
+      <form id="skipForm" class="modal-body" novalidate>
+        <div class="modal-info-strip" id="skipSignalSummary"></div>
+
+        <div class="form-group">
+          <label>Hızlı Neden Seç</label>
+          <div class="quick-reasons" id="skipQuickReasons">
+            <button type="button" class="reason-chip" data-reason="Limit fiyat aralığı kaçtı">Limit fiyat aralığı kaçtı</button>
+            <button type="button" class="reason-chip" data-reason="Risk / getiri oranı yetersiz">Risk / getiri oranı yetersiz</button>
+            <button type="button" class="reason-chip" data-reason="Haber teyidi ve sakinleşme beklenecek">Haber teyidi beklenecek</button>
+            <button type="button" class="reason-chip" data-reason="Bütçe / nakit yetersiz">Bütçe / nakit yetersiz</button>
+            <button type="button" class="reason-chip" data-reason="Varant zaman erimesi (Theta) riski yüksek">Theta / vade riski</button>
+            <button type="button" class="reason-chip" data-reason="Genel piyasa oynaklığı yüksek">Piyasa oynaklığı</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="skipNote">Açıklama / Not</label>
+          <textarea id="skipNote" rows="3" placeholder="İsterseniz kısa bir karar notu ekleyin..." required></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="skipModal">Vazgeç</button>
+          <button type="submit" class="btn btn-warning">Pas Geçtim Olarak Logla</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: DETAYI AÇ -->
+  <div class="modal-backdrop hidden" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+    <div class="modal-card modal-card-lg">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow" id="detailModalEyebrow">SİNYAL DETAYI</span>
+          <h3 id="detailModalTitle">Detay ve Manuel Emir Kontrol Listesi</h3>
+        </div>
+        <button type="button" class="icon-close-btn" data-close-modal="detailModal" aria-label="Kapat">×</button>
+      </div>
+
+      <div class="modal-body" id="detailModalContent"></div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="detailModal">Kapat</button>
+        <button type="button" class="btn btn-primary" id="detailProceedBtn">Uyguladım (Logla)</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
