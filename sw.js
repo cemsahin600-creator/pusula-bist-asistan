@@ -1,14 +1,13 @@
 /* Pusula PWA Service Worker — App Shell Önbellekleme */
-const CACHE_NAME = 'pusula-bist-shell-v1.0.0';
+const CACHE_NAME = 'pusula-v1.1';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
   './manifest.json',
-  './icons/icon.svg',
-  './icons/icon-192.png',
-  './icons/icon-512.png'
+  './icons/icon-192.png?v=2',
+  './icons/icon-512.png?v=2'
 ];
 
 self.addEventListener('install', (event) => {
